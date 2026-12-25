@@ -1,84 +1,113 @@
 # Virtual Billiard Coach
 
-Real-time pool coaching system that uses computer vision to detect and track billiard balls, measure shot timing, and record game data for analysis.
+Pool Coach tracks billiard balls in overhead video, detects the break, times a
+Speed Pool game and records completed shots for analysis.
 
-## Features
+[Watch the overhead demo (MP4)](conf/sample_videos/demo.mp4)
 
-- **Ball detection & tracking** — YOLO11 model with ByteTrack for persistent ball IDs across frames
-- **Motion trails** — visual polyline tails showing recent ball paths
-- **Speed Pool game mode** — detects rack ready state, measures time from break to all balls pocketed
-- **Shot recording** — saves per-frame ball positions, velocities, and confidence to JSON for later analysis
-- **Collision prediction** — highlights balls likely to collide based on proximity
+## How it works
 
-## Requirements
+YOLO11 detects balls and ByteTrack assigns track IDs. The application compares
+positions across frames to estimate motion. Two independent pieces of game logic
+use those observations to answer different questions.
 
-- Python 3.11
-- CUDA-capable GPU recommended (runs on CPU too, slower)
-- Webcam or pre-recorded video file
+- [Speed Pool](src/pool_coach/games/speed_pool.py) looks for a compact rack,
+  allows an isolated cue ball and starts the clock when the balls disperse.
+  A rolling ball count reduces the effect of brief missed detections.
+- [Shot detection](src/pool_coach/billiard/shot_detector.py) waits for movement
+  followed by 25 consecutive frames of stillness. An empty frame interrupts the
+  count so a tracking dropout cannot complete a shot on its own.
 
-## Setup
+```mermaid
+flowchart TD
+    A[Camera or video] --> B[OpenCV capture]
+    B --> C[YOLO11 and ByteTrack]
+    C --> D[Tracked balls and motion]
+    D --> E[Speed Pool timer]
+    D --> F[Shot detector]
+    D --> G[OpenCV overlays]
+    E --> G
+    F --> G
+    D --> H[Shot recorder]
+    E --> H
+    F --> H
+    H --> I[JSON files]
+```
+
+The [application loop](src/pool_coach/app.py) connects tracking, game state,
+recording and the optional display. The rules and recorder run without a camera,
+GPU or graphical window in the unit tests.
+
+## Run the demo
+
+Use Python 3.11 from the repository root. The editable install keeps the model,
+tracker configuration and video accessible in the checkout.
 
 ```bash
-git clone https://github.com/fearlessit/pool_coach.git
-cd pool_coach
-python -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -e .
+python -m pool_coach
 ```
 
-## Run
+The default source is the bundled demo. Use `q` to quit and `+` or `-` to adjust
+the display FPS cap. On Linux, `./run.sh` uses the project's virtual environment
+and the Qt XCB backend.
 
 ```bash
-source .venv/bin/activate
-python src/pool_coach.py
+# Use the first camera
+pool-coach --source 0
+
+# Check the model and tracker without opening a window
+pool-coach --headless --max-frames 30
+
+# Analyze a local video
+pool-coach --source /path/to/game.mp4
 ```
 
-Or use the **pool_coach** run configuration in VSCode (`.vscode/launch.json`).
+For the pinned Linux/CUDA environment, install `python -m pip install -r requirements.txt`
+before the editable install. A CPU can run the demo, though playback speed depends
+on inference time.
 
-### Controls
+## Configuration and output
 
-| Key | Action |
-|-----|--------|
-| `q` | Quit |
-| `+` | Increase FPS cap |
-| `-` | Decrease FPS cap |
+| File | Purpose |
+| --- | --- |
+| [settings.py](src/pool_coach/settings.py) | Paths, motion thresholds, rack size and overlay settings |
+| [bytetrack.yaml](conf/bytetrack.yaml) | Tracker thresholds and track retention |
+| `model/best_weights.pt` | Detection weights |
+| [Dataset notes](model/README.only_balls.v3i.yolov11.txt) | Roboflow export details |
 
-## Configuration
+During an active game, the [recorder](src/pool_coach/recording/shot_recorder.py)
+writes a file such as `recordings/game_0001/shot_0001_1760000000.json` when the
+balls settle. It stores frame timestamps, track IDs, bounding boxes, centers,
+confidence and a motion score. Each game gets a separate directory. Git ignores
+local recordings.
 
-All tunable parameters are in `src/conf/constants.py`:
+## Limitations
 
-| Parameter | Default | Description |
-|-----------|---------|-------------|
-| `input_video_capture_parameter` | `0` | Webcam index or video file path |
-| `DETECTION_THRESHOLD` | `0.5` | Minimum confidence for ball detection |
-| `MIN_BALL_COUNT_IN_RACK` | `9` | Balls needed to consider rack ready |
-| `SHOT_SETTLE_MIN_FRAMES` | `25` | Frames of stillness to consider shot complete |
-| `MODEL_DIR` | `model/best_weights.pt` | Path to YOLO weights |
+- Distance thresholds use image pixels. Changing camera height or resolution
+  may require recalibration.
+- The recorded speed is a motion score based on pixel displacement and a fixed
+  FPS setting. It does not measure physical speed.
+- The timer uses elapsed processing time. Headless playback runs without a frame
+  cap, so its timings can differ from the original video.
+- Contact detection estimates overlapping ball positions. The experimental
+  visualizations in `scripts/experiments/` are separate from the live display.
 
-## Project Structure
+## Development
 
+For a lightweight test environment, start with a fresh Python 3.11 virtual
+environment and run the same checks as [GitHub Actions](.github/workflows/tests.yml).
+
+```bash
+python -m pip install --no-deps -e .
+python -m pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+python -m pytest -q
 ```
-src/
-├── pool_coach.py          # Entry point
-├── conf/constants.py      # All configuration
-├── billiard/
-│   ├── ball.py            # Ball entity (position, velocity, confidence)
-│   └── inference.py       # YOLO tracking wrapper
-├── games/
-│   └── speed_pool.py      # Speed Pool game logic
-├── ui/
-│   ├── billiard_ui.py     # Visualization and frame loop
-│   └── collisions.py      # Collision prediction overlay
-└── utils/
-    ├── last_values.py     # Sliding window averager
-    ├── shot_recorder.py   # JSON shot data recorder
-    └── stable_change.py   # Debounced state change detector
-```
 
-## Shot Data
-
-Completed shots are saved to the directory configured by `SHOT_RECORDINGS_DIR`, as JSON files organized by game and shot index. Each file contains per-frame ball positions, velocities, and detection confidence.
-
-## Demo
-
-- [Short demo, camera placement from above (real-time)](/conf/sample_videos/demo.mp4)
+The tests cover tracking by ID, ball contact, shot completion, rack transitions,
+recording boundaries and command-line validation. The headless demo above
+provides a separate integration check with the actual weights.
