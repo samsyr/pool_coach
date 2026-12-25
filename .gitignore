@@ -1,0 +1,16 @@
+.venv/
+venv/
+venv3.11/
+.idea/
+.run/
+
+__pycache__/
+model/**/
+/yolo11n.pt
+/build/
+/assets/videos/
+/deep_sort_pytorch/
+
+/model/yolo11x.pt
+/model/yolo11x-pose.pt
+/recordings/

@@ -1,0 +1,38 @@
+import time
+import math
+
+class SpeedPool:
+
+    def __init__(self):
+        self.rack_time = 0.0
+        self.is_game_on = False
+        self.rack_has_been_ready = False
+        self.rack_start_time = time.perf_counter()
+
+    def run_frame(self, vision_inference):
+        unracked_ball_count = vision_inference.get_unracked_ball_count()
+
+        if vision_inference.is_rack_ready():
+            self.rack_has_been_ready = True
+
+        if self.rack_has_been_ready and unracked_ball_count > 2 and not self.is_game_on:
+            self.is_game_on = True
+            self.rack_start_time = time.perf_counter()
+        else:
+            if self.is_game_on:
+                self.rack_time = time.perf_counter() - self.rack_start_time
+                if vision_inference.ball_count_average <= 1.05:
+                    self.is_game_on = False
+                    self.rack_has_been_ready = False
+                if vision_inference.is_rack_ready():
+                    self.is_game_on = False
+                    self.rack_time = 0.0
+
+        game_off_text = ''
+        if self.rack_has_been_ready:
+            if (vision_inference.is_rack_ready()
+                    and vision_inference.ball_count_average > vision_inference.min_ball_count_in_rack and not self.is_game_on):
+                return f'RACK OF {math.ceil(vision_inference.ball_count_average - 1.0)} BALLS IS READY! '
+
+        game_time_text = f"RACK TIME: {round(self.rack_time, 2)} seconds"
+        return f"{game_off_text}{game_time_text}"
