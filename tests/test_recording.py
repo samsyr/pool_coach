@@ -1,0 +1,28 @@
+import json
+
+from pool_coach.recording.shot_recorder import ShotRecorder
+
+
+def test_one_file_per_shot_and_one_directory_per_game(tmp_path, ball):
+    recorder = ShotRecorder(tmp_path)
+    recorder.on_frame([ball], False, True)
+    assert not list(tmp_path.iterdir())
+    for completed in (False, True, True, False, True):
+        recorder.on_frame([ball], True, completed)
+    paths = sorted(tmp_path.glob("game_0001/*.json"))
+    assert len(paths) == 2
+    first, second = [json.loads(path.read_text()) for path in paths]
+    assert first["frame_count"] == 2
+    assert first["frames"][0]["balls"][0]["id"] == 1
+    assert second["shot_index"] == 2
+    assert second["interval_since_previous_shot_completed_sec"] >= 0
+    recorder.on_frame([], False, False)
+    recorder.on_frame([ball], True, False)
+    recorder.on_frame([ball], True, True)
+    assert len(list(tmp_path.glob("game_0002/shot_0001_*.json"))) == 1
+
+
+def test_preserves_existing_game(tmp_path, ball):
+    (tmp_path / "game_0001").mkdir()
+    ShotRecorder(tmp_path).on_frame([ball], True, False)
+    assert (tmp_path / "game_0002").is_dir()
