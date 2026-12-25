@@ -4,14 +4,12 @@ import pygame
 
 
 class SplitSpriteSheet:
-
     def __init__(self, filename, frame_width, frame_height):
 
         self.screen = None
         self.filename = filename
         self.frame_width = frame_width
         self.frame_height = frame_height
-
 
         pygame.init()  # Alustetaan Pygame
         pygame.display.set_mode((1, 1))  # Tarvitaan, vaikka ikkunan kokoa ei käytetä
@@ -24,11 +22,12 @@ class SplitSpriteSheet:
 
         for row in range(rows):
             for col in range(cols):
-                frame = sprite_sheet.subsurface((col * frame_width, row * frame_height, frame_width, frame_height))
+                frame = sprite_sheet.subsurface(
+                    (col * frame_width, row * frame_height, frame_width, frame_height)
+                )
                 self.frames.append(frame)
 
     def draw_sprite(self, x, y):
-
 
         frame_rgb = cv2.cvtColor(self.frames[0], cv2.COLOR_BGR2RGB)
 
@@ -43,7 +42,3 @@ class SplitSpriteSheet:
 
         # 5. Update the Pygame display
         pygame.display.flip()
-
-
-
-

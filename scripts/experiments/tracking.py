@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
+
 def window_closed(window_name: str) -> bool:
     """
     Best-effort, cross-backend-ish detection of an OpenCV window being closed.
@@ -18,10 +19,7 @@ def window_closed(window_name: str) -> bool:
 
         autosize = cv2.getWindowProperty(window_name, cv2.WND_PROP_AUTOSIZE)
         # Often becomes -1 when the window is destroyed
-        if autosize < 0:
-            return True
-
-        return False
+        return autosize < 0
     except cv2.error:
         # If the backend can't find the window, treat it as closed.
         return True
@@ -32,10 +30,9 @@ def main() -> None:
     # Load the YOLO11 model
     model = YOLO("model/best_weights.pt", verbose=False)
 
-
     # Open the video file or real time webcam
     # input_video_capture_parameter = 2 # Realtime webcam capture
-    input_video_capture_parameter = "/home/sampo/Videos/tracking_demo.mp4"
+    input_video_capture_parameter = "conf/sample_videos/demo.mp4"
 
     cap = cv2.VideoCapture(input_video_capture_parameter)
     if not cap.isOpened():

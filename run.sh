@@ -7,4 +7,4 @@ set -euo pipefail
 export QT_QPA_PLATFORM=xcb
 
 cd "$(dirname "$0")"
-PYTHONPATH=src .venv/bin/python src/pool_coach.py
+exec .venv/bin/python -m pool_coach "$@"

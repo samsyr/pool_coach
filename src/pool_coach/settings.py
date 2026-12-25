@@ -1,6 +1,8 @@
-### Input video capture parameter
-#input_video_capture_parameter = 0 # webcam
-input_video_capture_parameter = "./conf/sample_videos/demo.mp4"
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+VIDEO_SOURCE: str | int = str(ROOT / "conf/sample_videos/demo.mp4")
+TRACKER_PATH = ROOT / "conf/bytetrack.yaml"
 
 ### Define configuration parameters
 DETECTION_THRESHOLD = 0.5
@@ -28,20 +30,30 @@ SHOT_COMPLETED_BAR_PAD_X = 10
 SHOT_COMPLETED_BAR_ALPHA = 0.25
 SHOT_COMPLETED_TEXT = "SHOT COMPLETED"
 # Per-shot JSON logs (ball coords each frame); only while speed_pool.is_game_on
-SHOT_RECORDINGS_DIR = "recordings"
+SHOT_RECORDINGS_DIR = ROOT / "recordings"
 
 
 ### Define the hardcoded constants
 INIT_FPS = 60
-BOUNDING_BOX_COLORS = [(164, 120, 87), (68, 148, 228), (93, 97, 209), (178, 182, 133), (88, 159, 106), (96,202,231), (159,124,168), (169,162,241), (98,118,150), (172,176,184)]
+BOUNDING_BOX_COLORS = [
+    (164, 120, 87),
+    (68, 148, 228),
+    (93, 97, 209),
+    (178, 182, 133),
+    (88, 159, 106),
+    (96, 202, 231),
+    (159, 124, 168),
+    (169, 162, 241),
+    (98, 118, 150),
+    (172, 176, 184),
+]
 
 ### Model
-MODEL_DIR = "model/best_weights.pt"
+MODEL_PATH = ROOT / "model/best_weights.pt"
 
 # Colors
-BRIGHT_COLOR = (256, 128, 256)
-RED_COLOR = (0, 0, 256)
+BRIGHT_COLOR = (255, 128, 255)
+RED_COLOR = (0, 0, 255)
 GRAY_COLOR = (128, 128, 128)
 LIGHT_BLUE_COLOR = (256, 256, 50)
 WHITE_COLOR = (256, 256, 256)
-

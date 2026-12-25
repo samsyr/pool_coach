@@ -1,7 +1,7 @@
+import os
+
 import cv2
 from ultralytics import YOLO
-import os
-from src.conf import constants
 
 
 # Function to draw pose keypoints and skeleton (COCO 17-keypoint format)
@@ -10,12 +10,11 @@ def draw_pose(image, keypoints_xy, keypoints_conf, thickness=2):
         return image
 
     # COCO 17-keypoint skeleton (edges between keypoints)
-    #skeleton = [
+    # skeleton = [
     #        (0, 1), (0, 2), (1, 3), (2, 4), (5, 6), (5, 7), (7, 9), (6, 8), (8, 10),
     #    (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14), (14, 16)
-    #]
+    # ]
     skeleton = [(6, 8), (8, 10)]
-
 
     for person_idx, (kpts, confs) in enumerate(zip(keypoints_xy, keypoints_conf)):
         kpts = kpts.cpu().numpy()  # Shape: (17, 2) [x, y]
@@ -27,7 +26,7 @@ def draw_pose(image, keypoints_xy, keypoints_conf, thickness=2):
                 cv2.circle(image, (int(x), int(y)), 5, (0, 0, 255), -1)
 
         # Draw skeleton lines
-        for (start, end) in skeleton:
+        for start, end in skeleton:
             if confs[start] > 0.5 and confs[end] > 0.5:
                 start_pt = (int(kpts[start][0]), int(kpts[start][1]))
                 end_pt = (int(kpts[end][0]), int(kpts[end][1]))
@@ -37,14 +36,13 @@ def draw_pose(image, keypoints_xy, keypoints_conf, thickness=2):
 
 
 # Set OpenCV FFMPEG read attempts before creating video capture
-os.environ['OPENCV_FFMPEG_READ_ATTEMPTS'] = '100000'
+os.environ["OPENCV_FFMPEG_READ_ATTEMPTS"] = "100000"
 
 # Load YOLOv11 detection model
-det_model = YOLO('model/yolo11x.pt')
-pose_model = YOLO('model/yolo11x-pose.pt')
+det_model = YOLO("model/yolo11x.pt")
+pose_model = YOLO("model/yolo11x-pose.pt")
 
-#video_capture = cv2.VideoCapture(constants.input_video_capture_parameter)
-video_capture = cv2.VideoCapture('./assets/position.MOV')
+video_capture = cv2.VideoCapture("./assets/position.MOV")
 
 while True:
     ret, frame = video_capture.read()
@@ -56,9 +54,9 @@ while True:
         conf=0.25,
         iou=0.45,
         classes=[0],  # Person class only
-        device='cuda:0',
+        device="cuda:0",
         half=True,
-        verbose=False
+        verbose=False,
     )
 
     # Prepare for visualization
@@ -75,8 +73,15 @@ while True:
             for box in boxes:
                 x1, y1, x2, y2 = map(int, box)
                 cv2.rectangle(vis_image, (x1, y1), (x2, y2), (0, 255, 0), 3)
-                cv2.putText(vis_image, "player", (x1, y1 - 10),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 3)
+                cv2.putText(
+                    vis_image,
+                    "player",
+                    (x1, y1 - 10),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.8,
+                    (0, 255, 0),
+                    3,
+                )
 
     # Perform pose estimation with YOLOv8-pose
     pose_results = pose_model(
@@ -84,9 +89,9 @@ while True:
         conf=0.25,
         iou=0.45,
         classes=[0],  # Person class only
-        device='cuda:0',
+        device="cuda:0",
         half=True,
-        verbose=False
+        verbose=False,
     )
 
     # Extract keypoints and confidence scores
@@ -101,7 +106,7 @@ while True:
     vis_image = draw_pose(vis_image, keypoints_xy, keypoints_conf)
 
     # Display image on screen
-    cv2.imshow('Billiard Coach', vis_image)
+    cv2.imshow("Billiard Coach", vis_image)
     cv2.waitKey(1)
 
 print("Video ended or real time not connected. Done.")
