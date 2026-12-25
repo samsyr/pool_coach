@@ -81,4 +81,4 @@ Completed shots are saved to the directory configured by `SHOT_RECORDINGS_DIR`, 
 
 ## Demo
 
-- [Short demo, camera placement from above (real-time)](/Videos/demo.mp4)
+- [Short demo, camera placement from above (real-time)](/conf/sample_videos/demo.mp4)

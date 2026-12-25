@@ -1,6 +1,6 @@
 ### Input video capture parameter
 #input_video_capture_parameter = 0 # webcam
-input_video_capture_parameter = "./Videos/demo.mp4"
+input_video_capture_parameter = "./conf/sample_videos/demo.mp4"
 
 ### Define configuration parameters
 DETECTION_THRESHOLD = 0.5
