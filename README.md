@@ -23,7 +23,7 @@ git clone https://github.com/fearlessit/pool_coach.git
 cd pool_coach
 python -m venv .venv
 source .venv/bin/activate
-pip install -r all.txt
+pip install -r requirements.txt
 ```
 
 ## Run
