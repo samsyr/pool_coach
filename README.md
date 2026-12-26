@@ -171,10 +171,14 @@ environment and run the same checks as [GitHub Actions](.github/workflows/tests.
 ```bash
 python -m pip install --no-deps -e .
 python -m pip install -r requirements-dev.txt
+python -m pip install numpy==2.4.4 opencv-python-headless==4.13.0.92
 ruff check .
 ruff format --check .
-python -m pytest -q
+python -m pytest -q --cov
 ```
+
+The checks fail if branch coverage drops below 80% or a function's cyclomatic
+complexity exceeds 21. Both limits reflect the current code and should tighten over time.
 
 The tests cover tracking by ID, ball contact, shot completion, rack transitions,
 recording boundaries and command-line validation. The headless demo above
