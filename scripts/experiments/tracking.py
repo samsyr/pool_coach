@@ -5,7 +5,9 @@ from collections import deque
 import numpy as np
 from ultralytics import YOLO
 
+from pool_coach import settings
 from pool_coach.opencv import cv2
+from pool_coach.settings import VIDEO_SOURCE
 
 
 def window_closed(window_name: str) -> bool:
@@ -45,10 +47,9 @@ def main() -> None:
     model = YOLO("model/best_weights.pt", verbose=False)
 
     # Open the video file or real time webcam
-    # input_video_capture_parameter = 2 # Realtime webcam capture
-    input_video_capture_parameter = "conf/sample_videos/demo.mp4"
+    # VIDEO_SOURCE = 2
+    cap = cv2.VideoCapture(VIDEO_SOURCE)
 
-    cap = cv2.VideoCapture(input_video_capture_parameter)
     if not cap.isOpened():
         raise RuntimeError(f"Failed to open video source: {input_video_capture_parameter}")
 

@@ -1,4 +1,5 @@
 import logging
+import os
 import time
 from collections import deque
 
@@ -39,6 +40,12 @@ class BilliardUI:
         self.frame_duration = 1.0 / self.fps
         self.frame_sleep_time = 1
         self.frame = None
+        self.display_size = None
+        if size := os.getenv("POOL_COACH_DISPLAY_SIZE"):
+            width, height = map(int, size.split("x"))
+            if width <= 0 or height <= 0:
+                raise ValueError("Display dimensions must be positive")
+            self.display_size = (width, height)
         self.tracking_history = {}
         self.shot_completed = False
         self._turn_ended_flash = 0
@@ -66,7 +73,8 @@ class BilliardUI:
         cv2.rectangle(self.frame, (2, 2), (w - 3, h - 3), (0, 200, 255), 8)
 
     def show_frame(self) -> None:
-        cv2.imshow("Billiard Coach", self.frame)  # Display image
+        frame = cv2.resize(self.frame, self.display_size) if self.display_size else self.frame
+        cv2.imshow("Billiard Coach", frame)
         # Calculate FPS for this frame and update the FPS average
         t_stop = time.perf_counter()
         frame_rate_calc = float(1 / (t_stop - self.t_start))
