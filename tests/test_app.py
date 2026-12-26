@@ -30,3 +30,37 @@ def test_tracking_matches_by_id():
     assert vision.balls[0].speed == pytest.approx(5 / settings.INIT_FPS)
     assert model.track.call_args.kwargs["tracker"] == str(settings.TRACKER_PATH)
     assert settings.TRACKER_PATH.is_file()
+
+
+@pytest.mark.parametrize(
+    "source,headless,override,expected",
+    [
+        ("demo.mp4", False, None, True),
+        ("demo.mp4", False, False, False),
+        ("demo.mp4", True, None, False),
+        (0, False, None, False),
+    ],
+)
+def test_pipeline_defaults(monkeypatch, source, headless, override, expected):
+    import sys
+
+    import cv2
+
+    from pool_coach import app
+
+    capture = Mock()
+    capture.get.return_value = 60
+    capture.read.return_value = (True, Mock())
+    monkeypatch.setattr(cv2, "VideoCapture", lambda source: capture)
+    monkeypatch.setattr(cv2, "destroyAllWindows", Mock())
+    monkeypatch.setitem(sys.modules, "ultralytics", Mock())
+    monkeypatch.setattr(app, "BilliardInference", Mock(return_value=Mock(balls=[])))
+    monkeypatch.setattr(app, "SpeedPool", Mock())
+    monkeypatch.setattr(app, "ShotDetector", Mock())
+    monkeypatch.setattr(app, "ShotRecorder", Mock())
+    monkeypatch.setattr("pool_coach.ui.billiard_ui.BilliardUI.render", Mock())
+    pipeline = Mock()
+    monkeypatch.setattr(app, "run_pipeline", pipeline)
+    app.run(source, headless, 1, override)
+    assert pipeline.called is expected
+    assert capture.read.called is not expected

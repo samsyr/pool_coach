@@ -31,7 +31,14 @@ class ShotRecorder:
             except FileExistsError:
                 number += 1
 
-    def on_frame(self, balls: Sequence[BilliardBall], active: bool, completed: bool) -> None:
+    def on_frame(
+        self,
+        balls: Sequence[BilliardBall],
+        active: bool,
+        completed: bool,
+        *,
+        source_ms: float | None = None,
+    ) -> None:
         if not active:
             self._game = None
             self._frames.clear()
@@ -44,6 +51,8 @@ class ShotRecorder:
 
         now = time.perf_counter()
         self._frames.append({"t_perf": now, "balls": [ball.to_record() for ball in balls]})
+        if source_ms is not None:
+            self._frames[-1]["source_ms"] = source_ms
         if completed and not self._completed:
             self._index += 1
             wall = time.time()

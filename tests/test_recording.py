@@ -26,3 +26,12 @@ def test_preserves_existing_game(tmp_path, ball):
     (tmp_path / "game_0001").mkdir()
     ShotRecorder(tmp_path).on_frame([ball], True, False)
     assert (tmp_path / "game_0002").is_dir()
+
+
+def test_video_timestamp_is_separate_from_processing_time(tmp_path, ball):
+    recorder = ShotRecorder(tmp_path)
+    recorder.on_frame([ball], True, False, source_ms=0.0)
+    recorder.on_frame([ball], True, True, source_ms=16.67)
+    frames = json.loads(next(tmp_path.glob("game_*/*.json")).read_text())["frames"]
+    assert [frame["source_ms"] for frame in frames] == [0.0, 16.67]
+    assert frames[1]["t_perf"] >= frames[0]["t_perf"]

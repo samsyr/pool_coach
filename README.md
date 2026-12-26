@@ -61,8 +61,19 @@ python -m pool_coach
 ```
 
 The default source is the bundled demo. Use `q` to quit and `+` or `-` to adjust
-the display FPS cap. On Linux, `./run.sh` uses the project's virtual environment
-and the Qt XCB backend.
+the playback rate for video files. On Linux, `./run.sh` uses the project's virtual
+environment, Qt XCB, a 960 × 540 display and four OpenCV threads. Override these
+last two settings with `POOL_COACH_DISPLAY_SIZE` and `POOL_COACH_THREADS`.
+
+Windowed video playback overlaps decoding, analysis and display by default.
+Every input frame goes through tracking and shot recording in order. A slow window
+shows the latest completed result, so motion trails can have fewer samples. The
+exit log reports both rates, skipped display frames and the mean time from the
+start of reading to window event processing. Use `--no-pipeline` to show every frame. Camera and headless runs stay sequential.
+
+For timing experiments, set `POOL_COACH_UNPACED=1` to disable playback pacing
+and `POOL_COACH_KEY_METHOD=pollKey` to compare against the default `waitKey(1)`.
+The overlay shows the measured rate over up to 200 intervals.
 
 ```bash
 # Use the first camera
@@ -92,7 +103,8 @@ During an active game, the [recorder](src/pool_coach/recording/shot_recorder.py)
 writes a file such as `recordings/game_0001/shot_0001_1760000000.json` when the
 balls settle. It stores frame timestamps, track IDs, bounding boxes, centers,
 confidence and a motion score. Each game gets a separate directory. Git ignores
-local recordings.
+local recordings. Video frames include the decoder position in milliseconds
+(`source_ms`) alongside the processing timestamp (`t_perf`).
 
 ## Prototype status
 
@@ -108,9 +120,8 @@ the tracking overlay during a hard shot. We plan to train on more examples of
 fast motion and measure how often tracks are lost or change ID.
 [Follow the tracking work in issue #1](https://github.com/samsyr/pool_coach/issues/1).
 
-There is room to improve processing speed. We plan to profile detection,
-tracking and rendering separately, then document throughput and frame latency
-before and after optimization on the same hardware and video.
+See the [performance report in Finnish](doc/optimoinnit.md) for measurements
+on the bundled video. Run `./run.sh` to try the default settings.
 
 ## Limitations
 

@@ -1,22 +1,38 @@
 import argparse
 import logging
 import os
+import time
 
 from pool_coach import settings
 from pool_coach.billiard.shot_detector import ShotDetector
 from pool_coach.games.speed_pool import SpeedPool
+from pool_coach.pipeline import run_pipeline
 from pool_coach.recording.shot_recorder import ShotRecorder
 from pool_coach.vision.inference import BilliardInference
 
 logger = logging.getLogger(__name__)
 
 
-def run(source: str | int, headless: bool = False, max_frames: int | None = None) -> None:
+def run(
+    source: str | int,
+    headless: bool = False,
+    max_frames: int | None = None,
+    pipeline: bool | None = None,
+) -> None:
+    if pipeline is None:
+        pipeline = isinstance(source, str) and not headless
+    if pipeline and (headless or isinstance(source, int)):
+        raise ValueError("--pipeline requires a video file and a window")
+
     os.environ.setdefault("OPENCV_FFMPEG_READ_ATTEMPTS", "100000")
     import cv2
     from ultralytics import YOLO
 
     from pool_coach.ui.billiard_ui import BilliardUI
+
+    if threads := os.getenv("POOL_COACH_THREADS"):
+        cv2.setNumThreads(int(threads))
+    logger.info("OpenCV threads: %d", cv2.getNumThreads())
 
     for path in (settings.MODEL_PATH, settings.TRACKER_PATH):
         if not path.is_file():
@@ -28,27 +44,48 @@ def run(source: str | int, headless: bool = False, max_frames: int | None = None
         if not capture.isOpened():
             raise RuntimeError(f"Cannot open video source: {source}")
         vision = BilliardInference(YOLO(str(settings.MODEL_PATH), task="detect"))
-        ui = None if headless else BilliardUI(vision, capture)
+        ui = None if headless else BilliardUI(capture)
+        if ui:
+            ui.paced = ui.paced and isinstance(source, str)
         game = SpeedPool()
         detector = ShotDetector()
         recorder = ShotRecorder(settings.SHOT_RECORDINGS_DIR)
         logger.info("Reading %s", source)
+
+        def analyze(frame, timestamp):
+            vision.detect_balls_in_frame(frame)
+            text = game.run_frame(vision.balls, vision.ball_count_average)
+            completed = detector.update(vision.balls)
+            recorder.on_frame(vision.balls, game.is_game_on, completed, source_ms=timestamp)
+            # Inference clears the list on its next call, but creates new ball objects.
+            return text, completed, tuple(vision.balls), vision.ball_count_average
+
+        if pipeline:
+            run_pipeline(capture, analyze, ui, max_frames)
+            return
+
         while max_frames is None or count < max_frames:
+            read_start = time.perf_counter()
+            if count == 0:
+                first_start = read_start
             ok, frame = capture.read()
             if not ok:
                 if not count or isinstance(source, int):
                     raise RuntimeError(f"Cannot read frame from {source}")
                 break
             if ui:
-                ui.begin_frame(frame)
-            vision.detect_balls_in_frame(frame)
+                ui.begin_frame(frame, read_start)
+            result = analyze(
+                frame, capture.get(cv2.CAP_PROP_POS_MSEC) if isinstance(source, str) else None
+            )
             count += 1
-            text = game.run_frame(vision.balls, vision.ball_count_average)
-            completed = detector.update(vision.balls)
-            recorder.on_frame(vision.balls, game.is_game_on, completed)
-            if ui and not ui.render(text, completed):
+            if ui and not ui.render(*result):
                 break
-        logger.info("Processed %d frames", count)
+        if count:
+            elapsed = (read_start if not ok else time.perf_counter()) - first_start
+            logger.info("Processed %d frames at %.2f FPS", count, count / elapsed)
+            if ui:
+                ui.log_timings(count)
     finally:
         capture.release()
         if not headless:
@@ -64,6 +101,12 @@ def main() -> int:
     )
     parser.add_argument("--headless", action="store_true", help="Run without an OpenCV window")
     parser.add_argument("--max-frames", type=int, help="Stop after this many frames")
+    parser.add_argument(
+        "--pipeline",
+        action=argparse.BooleanOptionalAction,
+        help="Overlap analysis and display (default for windowed video files). "
+        "Use --no-pipeline to display every frame.",
+    )
     args = parser.parse_args()
     if args.max_frames is not None and args.max_frames < 1:
         parser.error("--max-frames must be positive")
@@ -73,6 +116,7 @@ def main() -> int:
             int(args.source) if str(args.source).isdigit() else args.source,
             args.headless,
             args.max_frames,
+            args.pipeline,
         )
     except KeyboardInterrupt:
         return 130
