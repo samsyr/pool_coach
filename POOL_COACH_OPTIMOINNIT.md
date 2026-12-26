@@ -35,6 +35,18 @@ Pisimmässä yrityksessä näytettiin 3 147 kuvaa. Alla verrataan ensimmäisiä 
 
 Mediaani kasvoi 0,37 ms ja p95 kasvoi 1,14 ms. Kuvan ikä muuttui siis vain vähän ensimmäisten 52 sekunnin aikana. Videon viimeiset noin 24 sekuntia jäivät mittaamatta. Aiemman täyden ajon keskiarvosta ei voi päätellä, kasvaako viive loppua kohti.
 
+### Viive koko videolla Radeonilla 26.12.2026
+
+**Viive ei kasvanut videon loppua kohti.** Yksi ikkunallinen ajo näytti videon alusta loppuun Vulkan-taustalla. Laite oli Radeon HD 8600M, syöte 960 × 544 ja näyttökuva 960 × 540. Kuvan ikä mitattiin samoin kuin yllä.
+
+| Videon kohta | Näytetyt kuvat | Mediaani | Keskiarvo | p95 |
+|---|---:|---:|---:|---:|
+| 5–24 s | 32 | 343,8 ms | 348,9 ms | 376,7 ms |
+| 24–52 s | 49 | 299,4 ms | 314,4 ms | 381,7 ms |
+| 52–76 s | 45 | 292,8 ms | 293,7 ms | 307,9 ms |
+
+Toisto pysyi videon tahdissa, koska 4 562 kuvasta ohitettiin 4 426 ennen analyysia. Näyttönopeus oli lämmittelyn jälkeen 1,77 FPS. Tulos ei korvaa RTX 5070:n mittausta, jonka viimeiset noin 24 sekuntia puuttuvat yhä.
+
 ## Tehdyt optimoinnit ja kokeet
 
 ### 1. Kuvatahti ja ikkunan viive
