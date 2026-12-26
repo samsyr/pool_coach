@@ -53,7 +53,7 @@ class BilliardUI:
         self.window_open = False
         self.max_render_size = tuple(map(max, self.display_size or (0, 0), MAX_RENDER_SIZE))
         self.clean_demo = False
-        self.show_details = True
+        self.show_texts = True
         self.trails = BallTrails()
         self.frame_time = 0.0
         self.display_buffer = None
@@ -123,11 +123,11 @@ class BilliardUI:
         self.draw_ball_tails()
         trailed = time.perf_counter()
         self.timings["tails"] += trailed - resized
-        if self.show_details:
-            self.highlight_detected_balls()
-            self.timings["highlight"] += time.perf_counter() - trailed
+        self.highlight_detected_balls()
+        self.timings["highlight"] += time.perf_counter() - trailed
+        if self.show_texts:
             self.draw_info_texts(game_text, average)
-            self.draw_shot_completed()
+        self.draw_shot_completed()
         self.show_frame()
         return self.wait_and_react_keyboard_input() and self.follow_window_size(w, h)
 
@@ -176,7 +176,7 @@ class BilliardUI:
         if key in (ord("q"), ord("Q")):
             return False
         if key in (ord("h"), ord("H")):
-            self.show_details = not self.show_details
+            self.show_texts = not self.show_texts
         if key in (ord("+"), ord("-")):
             self.fps = max(1, self.fps + (1 if key == ord("+") else -1))
             logger.info("Target FPS %.2f", self.fps)

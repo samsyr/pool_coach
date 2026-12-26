@@ -95,7 +95,7 @@ def test_default_display_size(ui):
     assert ui.display_size == (960, 540)
 
 
-def test_presentation_mode_toggles_details_but_keeps_trails(ui, monkeypatch):
+def test_h_hides_only_texts(ui, monkeypatch):
     monkeypatch.setattr(ui, "show_frame", Mock())
     monkeypatch.setattr(cv2, "waitKey", Mock(side_effect=[ord("h"), ord("H"), -1]))
     for method in (
@@ -109,9 +109,9 @@ def test_presentation_mode_toggles_details_but_keeps_trails(ui, monkeypatch):
         ui.begin_frame(np.zeros((100, 200, 3), np.uint8), i)
         ui.render("", False, (), 0)
     assert ui.draw_ball_tails.call_count == 3
-    assert ui.highlight_detected_balls.call_count == 2
+    assert ui.highlight_detected_balls.call_count == 3
     assert ui.draw_info_texts.call_count == 2
-    assert ui.draw_shot_completed.call_count == 2
+    assert ui.draw_shot_completed.call_count == 3
 
 
 def test_window_resize_keeps_aspect_and_trails(ui, monkeypatch):

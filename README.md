@@ -74,9 +74,9 @@ is resolved under `conf/sample_videos/`. A number selects a camera.
 ```
 
 [Preview the trails on a real shot](doc/ball-trails.mp4) (6 seconds, silent).
-Press **H** during playback to hide the statistics, ball markers and shot alerts
-for a clean presentation. Press it again to restore them. The tapered trails
-show the last 2.8 seconds of tracked motion in both modes. The brighter end
+Press **H** during playback to hide the texts for a clean presentation. Press it
+again to restore them. Ball markers, trails and the shot-completed border stay
+visible. The tapered trails show the last 2.8 seconds of tracked motion. The brighter end
 follows the ball. Color (BGR), opacity and lifetime are adjustable in
 `src/pool_coach/settings.py` via `BALL_TAIL_COLOR`, `BALL_TAIL_ALPHA` and
 `BALL_TAIL_SECONDS`.
