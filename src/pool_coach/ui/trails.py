@@ -72,6 +72,7 @@ class BallTrails:
     def clear(self):
         self.history.clear()
         self.paths.clear()
+        self.moving.clear()
 
     def _adopt(self, track_id, x, y, radius, now, visible):
         """Continue a just-lost trail when the tracker gives the ball a new ID."""
@@ -95,6 +96,11 @@ class BallTrails:
             self.paths[track_id] = self.paths.pop(best[1])
 
     def draw(self, frame, balls, sx, sy, now):
+        self.update(balls, sx, sy, now)
+        self.paint(frame, now)
+
+    def update(self, balls, sx, sy, now, offset=(0, 0)):
+        """Track a sample even when playback skips displaying this frame."""
         self.moving.clear()
         for track_id, points in list(self.history.items()):
             path = self.paths[track_id]
@@ -108,7 +114,7 @@ class BallTrails:
         for ball in balls:
             if not ball.id:
                 continue
-            x, y = ball.x * sx, ball.y * sy
+            x, y = ball.x * sx + offset[0], ball.y * sy + offset[1]
             radius = max(2, ((ball.xmax - ball.xmin) * sx + (ball.ymax - ball.ymin) * sy) / 4)
             if ball.id not in self.history:
                 self._adopt(ball.id, x, y, radius, now, visible)
@@ -135,6 +141,8 @@ class BallTrails:
             # Ignore detector jitter when the ball is at rest.
             if any((x - cx) ** 2 + (y - cy) ** 2 > radius**2 for _, x, y, _ in points):
                 self.moving.add(track_id)
+
+    def paint(self, frame, now):
         if self.moving:
             self._draw_paths(frame, [self.paths[i] for i in self.moving], now)
 

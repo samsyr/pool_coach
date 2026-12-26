@@ -1,8 +1,8 @@
 # Virtual Billiard Coach
 
-![Overhead view of a break with ball detections and motion trails](doc/demo.gif)
+![Pale blue trails follow the balls during shots on a gray table and a break on a brown table](doc/demo.gif)
 
-*Recorded prototype run at half speed. [Watch the full demo at normal speed (MP4)](conf/sample_videos/demo.mp4).*
+*[Watch Pool Coach track balls on two different tables](doc/ball-trails.mp4) (24 seconds, MP4, normal speed, silent).*
 
 Pool Coach tracks billiard balls in overhead video, detects the break, times a
 Speed Pool game and records completed shots for analysis.
@@ -69,11 +69,11 @@ is resolved under `conf/sample_videos/`. A number selects a camera.
 
 ```bash
 ./run.sh demo.mp4
+./run.sh cover.mp4
 ./run.sh "/absolute/path/to/my game.mp4" --max-frames 90
 ./run.sh 0
 ```
 
-[Preview the trails on a real shot](doc/ball-trails.mp4) (6 seconds, silent).
 Press **H** during playback to hide the texts for a clean presentation. Press it
 again to restore them. Ball markers, trails and the shot-completed border stay
 visible. The tapered trails show the last 2.8 seconds of tracked motion. The brighter end
@@ -134,6 +134,49 @@ local recordings. Video frames include the source time in milliseconds
 (`source_ms`) alongside the processing timestamp (`t_perf`). The game clock and
 shot intervals use video time even in headless mode or at changed playback speed.
 Older recordings without `speed_unit` use a different motion score.
+
+## Replay a shot
+
+From the repository root with the virtual environment active, open a local
+recording, a game folder, or the latest recording by modification time.
+
+```bash
+python scripts/experiments/show_shot.py shot.json
+python scripts/experiments/show_shot.py recordings/game_0101/
+python scripts/experiments/show_shot.py
+```
+
+The viewer needs a graphical desktop and the JSON file. It runs without a
+camera, source video or detection model. It fits the view to the detections
+across the entire shot. Colors identify tracking IDs and can change when a
+track is lost. The green area shows the observed region in camera coordinates.
+The recording contains no cushion or pocket locations.
+
+Playback uses video timestamps when available and elapsed processing time
+otherwise. Opening a game folder starts at its first `shot_*.json` file.
+Opening one of those files lets you browse neighboring shots in the same folder.
+
+Click or drag on the timeline to pause at a point in the shot. Click a tracked
+ball to see its current speed, distance so far and total distance for its ID.
+Click empty cloth to clear the selection. In the full path view, white highlights
+the selected track, including its future motion.
+
+The viewer measures distances in source pixels and speed in pixels per second,
+even for older recordings. It uses consecutive centers with the same nonzero ID.
+Missing detections, repeated timestamps, gaps over 0.4 seconds and jumps over
+ten ball radii break the path. A dash indicates missing speed data. Tracking
+jitter can add small distances even when a ball appears stationary.
+
+| Key | Action |
+| --- | --- |
+| Space | Pause or resume. Replay when finished. |
+| R | Restart at the current speed |
+| - / + | Change speed from 0.1× to 4× |
+| ← / → or `,` / `.` | Pause and step back or forward one frame |
+| ↑ / ↓ or `[` / `]` | Previous or next shot in the game |
+| A | Toggle full paths for the entire shot |
+| T | Toggle fading trails and leave the full path view |
+| Q / Esc | Close the viewer |
 
 ## Prototype status
 
