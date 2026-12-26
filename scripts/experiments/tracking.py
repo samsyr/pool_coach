@@ -51,7 +51,7 @@ def main() -> None:
     cap = cv2.VideoCapture(VIDEO_SOURCE)
 
     if not cap.isOpened():
-        raise RuntimeError(f"Failed to open video source: {input_video_capture_parameter}")
+        raise RuntimeError(f"Failed to open video source: {VIDEO_SOURCE}")
 
     window_name = "YOLO11 Tracking"
     tracking_history = {}
