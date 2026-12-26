@@ -10,10 +10,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install package and test tools without vision dependencies
+      - name: Install package and test tools without YOLO dependencies
         run: |
           python -m pip install --no-deps -e .
           python -m pip install -r requirements-dev.txt
+          python -m pip install numpy "opencv-python-headless<5"
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m pytest -q
