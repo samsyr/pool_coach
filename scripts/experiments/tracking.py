@@ -5,7 +5,6 @@ from collections import deque
 import numpy as np
 from ultralytics import YOLO
 
-from pool_coach import settings
 from pool_coach.opencv import cv2
 from pool_coach.settings import VIDEO_SOURCE
 
@@ -35,9 +34,12 @@ def main() -> None:
     os.environ["OPENCV_FFMPEG_READ_ATTEMPTS"] = "100000"
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--resolution", nargs=2, type=int, metavar=("WIDTH", "HEIGHT"),
+        "--resolution",
+        nargs=2,
+        type=int,
+        metavar=("WIDTH", "HEIGHT"),
         help="Preview size in pixels (defaults to the source resolution)",
-        default=[800, 600]
+        default=[800, 600],
     )
     resolution = parser.parse_args().resolution
     if resolution and min(resolution) <= 0:
@@ -55,8 +57,6 @@ def main() -> None:
 
     window_name = "YOLO11 Tracking"
     tracking_history = {}
-
-
 
     try:
         while cap.isOpened():

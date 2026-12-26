@@ -27,7 +27,8 @@ def suppress_green_paths(frame: np.ndarray) -> None:
     known = cv2.boxFilter(cv2.bitwise_and(small, small, mask=keep), cv2.CV_32F, window)
     weight = cv2.boxFilter(keep, cv2.CV_32F, window) / 255
 
-    x, y = cv2.findNonZero(cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST))[:, 0].T
+    full_mask = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST)
+    x, y = cv2.findNonZero(full_mask).reshape(-1, 2).T
     sx, sy = np.minimum(x // 2, size[0] - 1), np.minimum(y // 2, size[1] - 1)
     share = weight[sy, sx]
     known_nearby = share > 0.02

@@ -19,6 +19,7 @@ model/**/
 /doc/tracking_demo.mp4
 *.egg-info/
 .pytest_cache/
+.coverage
 .ruff_cache/
 dist/
 

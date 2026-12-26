@@ -1,8 +1,8 @@
 # Virtual Billiard Coach
 
-![Overhead view of a break with ball detections and motion trails](doc/demo.gif)
+![Pale blue trails follow the balls during shots on a gray table and a break on a brown table](doc/demo.gif)
 
-*Recorded prototype run at half speed. [Watch the full demo at normal speed (MP4)](conf/sample_videos/demo.mp4).*
+*[Watch Pool Coach track balls on two different tables](doc/ball-trails.mp4) (24 seconds, MP4, normal speed, silent).*
 
 Pool Coach tracks billiard balls in overhead video, detects the break, times a
 Speed Pool game and records completed shots for analysis.
@@ -69,11 +69,11 @@ is resolved under `conf/sample_videos/`. A number selects a camera.
 
 ```bash
 ./run.sh demo.mp4
+./run.sh cover.mp4
 ./run.sh "/absolute/path/to/my game.mp4" --max-frames 90
 ./run.sh 0
 ```
 
-[Preview the trails on a real shot](doc/ball-trails.mp4) (6 seconds, silent).
 Press **H** during playback to hide the texts for a clean presentation. Press it
 again to restore them. Ball markers, trails and the shot-completed border stay
 visible. The tapered trails show the last 2.8 seconds of tracked motion. The brighter end
@@ -171,10 +171,14 @@ environment and run the same checks as [GitHub Actions](.github/workflows/tests.
 ```bash
 python -m pip install --no-deps -e .
 python -m pip install -r requirements-dev.txt
+python -m pip install numpy==2.4.4 opencv-python-headless==4.13.0.92
 ruff check .
 ruff format --check .
-python -m pytest -q
+python -m pytest -q --cov
 ```
+
+The checks fail if branch coverage drops below 80% or a function's cyclomatic
+complexity exceeds 21. Both limits reflect the current code and should tighten over time.
 
 The tests cover tracking by ID, ball contact, shot completion, rack transitions,
 recording boundaries and command-line validation. The headless demo above
