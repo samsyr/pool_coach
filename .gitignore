@@ -13,6 +13,7 @@ model/**/
 
 /model/yolo11x.pt
 /model/yolo11x-pose.pt
+/scripts/experiments/model/*.pt
 /recordings/
 /shot.json
 /doc/tracking_demo.mp4

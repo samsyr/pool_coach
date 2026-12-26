@@ -1,5 +1,6 @@
 from pathlib import Path
 
+
 ROOT = Path(__file__).resolve().parents[2]
 VIDEO_SOURCE: str | int = str(ROOT / "conf/sample_videos/demo.mp4")
 TRACKER_PATH = ROOT / "conf/bytetrack.yaml"

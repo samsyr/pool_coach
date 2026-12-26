@@ -1,7 +1,9 @@
 import os
+from pathlib import Path
 
-import cv2
 from ultralytics import YOLO
+
+from pool_coach.opencv import cv2
 
 
 # Function to draw pose keypoints and skeleton (COCO 17-keypoint format)
@@ -42,7 +44,8 @@ os.environ["OPENCV_FFMPEG_READ_ATTEMPTS"] = "100000"
 det_model = YOLO("model/yolo11x.pt")
 pose_model = YOLO("model/yolo11x-pose.pt")
 
-video_capture = cv2.VideoCapture("./assets/position.MOV")
+ROOT = Path(__file__).resolve().parents[2]
+video_capture = cv2.VideoCapture(str(ROOT / "conf/sample_videos/demo.mp4"))
 
 while True:
     ret, frame = video_capture.read()

@@ -1,8 +1,11 @@
+import argparse
+import os
 from collections import deque
 
-import cv2
 import numpy as np
 from ultralytics import YOLO
+
+from pool_coach.opencv import cv2
 
 
 def window_closed(window_name: str) -> bool:
@@ -18,6 +21,7 @@ def window_closed(window_name: str) -> bool:
             return True
 
         autosize = cv2.getWindowProperty(window_name, cv2.WND_PROP_AUTOSIZE)
+
         # Often becomes -1 when the window is destroyed
         return autosize < 0
     except cv2.error:
@@ -26,6 +30,16 @@ def window_closed(window_name: str) -> bool:
 
 
 def main() -> None:
+    os.environ["OPENCV_FFMPEG_READ_ATTEMPTS"] = "100000"
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--resolution", nargs=2, type=int, metavar=("WIDTH", "HEIGHT"),
+        help="Preview size in pixels (defaults to the source resolution)",
+        default=[800, 600]
+    )
+    resolution = parser.parse_args().resolution
+    if resolution and min(resolution) <= 0:
+        parser.error("width and height must be positive")
 
     # Load the YOLO11 model
     model = YOLO("model/best_weights.pt", verbose=False)
@@ -40,6 +54,8 @@ def main() -> None:
 
     window_name = "YOLO11 Tracking"
     tracking_history = {}
+
+
 
     try:
         while cap.isOpened():
@@ -70,6 +86,7 @@ def main() -> None:
                             )
 
                 # Display the annotated frame
+                annotated_frame = cv2.resize(annotated_frame, tuple(resolution))
                 cv2.imshow(window_name, annotated_frame)
 
                 # Break the loop if 'q' is pressed
