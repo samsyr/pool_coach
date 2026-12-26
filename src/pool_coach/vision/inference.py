@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from collections import deque
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -9,8 +10,6 @@ if TYPE_CHECKING:
 
 from pool_coach import settings
 from pool_coach.billiard.ball import BilliardBall
-from pool_coach.settings import INIT_FPS
-from pool_coach.utils.last_values import LastValues
 
 
 class BilliardInference:
@@ -22,11 +21,14 @@ class BilliardInference:
         self.yolo_model = yolo_model
         self.detections = []
         self.detection_threshold = detection_threshold
-        self.last_ball_counts = LastValues(window_size=int(settings.INIT_FPS * 1.25))
+        self.last_ball_counts = deque()
+        self.previous_time = None
         self.ball_count_average = 0.0
         self.balls: list[BilliardBall] = []
 
-    def detect_balls_in_frame(self, frame: ndarray) -> None:
+    def detect_balls_in_frame(self, frame: ndarray, timestamp: float) -> None:
+        elapsed = timestamp - self.previous_time if self.previous_time is not None else 0
+        self.previous_time = timestamp
         results = self.yolo_model.track(
             source=frame,
             persist=True,
@@ -45,10 +47,13 @@ class BilliardInference:
             track_id = int(box.id.item()) if box.id is not None else 0
             xmin, ymin, xmax, ymax = box.xyxy[0].tolist()
             ball = BilliardBall(track_id, xmin, ymin, xmax, ymax, confidence)
-            if old := previous.get(track_id):
-                # Preserve the movement scale used by the shot threshold.
-                ball.velocity_x = abs(ball.x - old.x) / INIT_FPS
-                ball.velocity_y = abs(ball.y - old.y) / INIT_FPS
+            if elapsed > 0 and (old := previous.get(track_id)):
+                ball.velocity_x = abs(ball.x - old.x) / elapsed
+                ball.velocity_y = abs(ball.y - old.y) / elapsed
                 ball.speed = math.hypot(ball.velocity_x, ball.velocity_y)
             self.balls.append(ball)
-        self.ball_count_average = self.last_ball_counts.update(len(self.balls))
+        counts = self.last_ball_counts
+        counts.append((timestamp, len(self.balls)))
+        while timestamp - counts[0][0] >= 1.25:
+            counts.popleft()
+        self.ball_count_average = sum(count for _, count in counts) / len(counts)

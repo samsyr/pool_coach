@@ -18,20 +18,31 @@ def test_contact_once(ball, offset, points):
 
 def test_shot_requires_movement_then_consecutive_still_frames(ball):
     detector = ShotDetector(2)
-    assert not detector.update([ball])
-    assert not detector.update([ball])
+    assert not detector.update([ball], 1.0)
+    assert not detector.update([ball], 1.0)
     ball.speed = BALL_MOVEMENT_THRESHOLD
-    assert not detector.update([ball])
+    assert not detector.update([ball], 1.0)
     ball.speed = 0
-    assert not detector.update([ball])
-    assert not detector.update([])
-    assert not detector.update([ball])
-    assert detector.update([ball])
-    assert detector.update([ball])
-    ball.speed = 1
-    assert not detector.update([ball])
+    assert not detector.update([ball], 1.0)
+    assert not detector.update([], 1.0)
+    assert not detector.update([ball], 1.0)
+    assert detector.update([ball], 1.0)
+    assert detector.update([ball], 1.0)
+    ball.speed = BALL_MOVEMENT_THRESHOLD * 2
+    assert not detector.update([ball], 1.0)
 
 
 def test_invalid_settle_time():
     with pytest.raises(ValueError):
         ShotDetector(0)
+
+
+@pytest.mark.parametrize(("fps", "frames"), [(30, 13), (60, 25), (120, 50)])
+def test_settle_duration_uses_source_time(ball, fps, frames):
+    detector = ShotDetector()
+    ball.speed = 55
+    assert not detector.update([ball], 0)
+    ball.speed = 0
+    for _ in range(frames - 1):
+        assert not detector.update([ball], 1 / fps)
+    assert detector.update([ball], 1 / fps)

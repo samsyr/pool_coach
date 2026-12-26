@@ -21,3 +21,6 @@ model/**/
 .pytest_cache/
 .ruff_cache/
 dist/
+
+# Keep the full-size source video local.
+/conf/sample_videos/cover_lins.mp4

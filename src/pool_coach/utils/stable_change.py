@@ -1,10 +1,5 @@
-from pool_coach import settings
-
-
 class StableChange:
-    def __init__(
-        self, last_stable_value: object = None, frame_count_to_wait: int = settings.INIT_FPS
-    ) -> None:
+    def __init__(self, last_stable_value: object = None, frame_count_to_wait: int = 60) -> None:
         self.frame_count = 0
         self.last_value = None
         self.frame_count_to_wait: int = int(frame_count_to_wait)

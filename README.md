@@ -25,8 +25,7 @@ use those observations to answer different questions.
   allows an isolated cue ball and starts the clock when the balls disperse.
   A rolling ball count reduces the effect of brief missed detections.
 - [Shot detection](src/pool_coach/billiard/shot_detector.py) waits for movement
-  followed by 25 consecutive frames of stillness. An empty frame interrupts the
-  count so a tracking dropout cannot complete a shot on its own.
+  followed by about 417 ms of stillness. Missing detections reset the stillness timer.
 
 ```mermaid
 flowchart TD
@@ -65,11 +64,27 @@ the playback rate for video files. On Linux, `./run.sh` uses the project's virtu
 environment, Qt XCB, a 960 × 540 display and four OpenCV threads. Override these
 last two settings with `POOL_COACH_DISPLAY_SIZE` and `POOL_COACH_THREADS`.
 
+Pass a source as the first argument to `run.sh` or use `--source`. A filename
+is resolved under `conf/sample_videos/`. A number selects a camera.
+
+```bash
+./run.sh demo.mp4
+./run.sh "/absolute/path/to/my game.mp4" --max-frames 90
+./run.sh 0
+```
+
 Windowed video playback overlaps decoding, analysis and display by default.
-Every input frame goes through tracking and shot recording in order. A slow window
-shows the latest completed result, so motion trails can have fewer samples. The
-exit log reports both rates, skipped display frames and the mean time from the
-start of reading to window event processing. Use `--no-pipeline` to show every frame. Camera and headless runs stay sequential.
+Playback follows video timestamps, including variable frame intervals. For missing
+or repeated timestamps the clock advances by one frame at the reported FPS
+(30 FPS fallback if unavailable). The camera uses elapsed capture time.
+If analysis falls behind, playback skips to the latest frame due according to
+the video clock. A slow window shows the latest completed result. The exit log
+counts frames skipped before analysis and after analysis separately.
+`--max-frames` counts source frames, including skipped frames.
+
+Use `./run.sh --no-pipeline` to analyze and display every frame even when
+playback slows down. Headless file analysis also processes every frame.
+Camera capture stays sequential.
 
 For timing experiments, set `POOL_COACH_UNPACED=1` to disable playback pacing
 and `POOL_COACH_KEY_METHOD=pollKey` to compare against the default `waitKey(1)`.
@@ -102,9 +117,11 @@ on inference time.
 During an active game, the [recorder](src/pool_coach/recording/shot_recorder.py)
 writes a file such as `recordings/game_0001/shot_0001_1760000000.json` when the
 balls settle. It stores frame timestamps, track IDs, bounding boxes, centers,
-confidence and a motion score. Each game gets a separate directory. Git ignores
-local recordings. Video frames include the decoder position in milliseconds
-(`source_ms`) alongside the processing timestamp (`t_perf`).
+confidence and speed in source pixels per second. Each game gets a separate directory. Git ignores
+local recordings. Video frames include the source time in milliseconds
+(`source_ms`) alongside the processing timestamp (`t_perf`). The game clock and
+shot intervals use video time even in headless mode or at changed playback speed.
+Older recordings without `speed_unit` use a different motion score.
 
 ## Prototype status
 
@@ -127,10 +144,10 @@ on the bundled video. Run `./run.sh` to try the default settings.
 
 - Distance thresholds use image pixels. Changing camera height or resolution
   may require recalibration.
-- The recorded speed is a motion score based on pixel displacement and a fixed
-  FPS setting. It does not measure physical speed.
-- The timer uses elapsed processing time. Headless playback runs without a frame
-  cap, so its timings can differ from the original video.
+- Image speed depends on camera geometry. The movement threshold is 54 px/s,
+  equivalent to the original 0.9 pixels per frame at 60 FPS.
+- Skipping frames before analysis may miss short movements or break tracks.
+  For frame-by-frame shot analysis, use `--no-pipeline` or `--headless`.
 - Contact detection estimates overlapping ball positions. The experimental
   visualizations in `scripts/experiments/` are separate from the live display.
 

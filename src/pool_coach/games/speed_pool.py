@@ -21,7 +21,9 @@ class SpeedPool:
         self.rack_has_been_ready = False
         self.rack_start_time = 0.0
 
-    def run_frame(self, balls: Sequence[BilliardBall], average: float) -> str:
+    def run_frame(
+        self, balls: Sequence[BilliardBall], average: float, timestamp: float | None = None
+    ) -> str:
         dispersed = unracked_count(balls)
         if balls and dispersed <= 1 and average >= MIN_BALL_COUNT_IN_RACK:
             self.rack_has_been_ready = True
@@ -29,11 +31,13 @@ class SpeedPool:
             self.rack_time = 0.0
             return f"RACK OF {math.ceil(average - 1)} BALLS IS READY!"
         if self.is_game_on:
-            self.rack_time = time.perf_counter() - self.rack_start_time
+            self.rack_time = (
+                timestamp if timestamp is not None else time.perf_counter()
+            ) - self.rack_start_time
             if average <= 1.05:
                 self.is_game_on = False
                 self.rack_has_been_ready = False
         elif self.rack_has_been_ready and dispersed > 2:
             self.is_game_on = True
-            self.rack_start_time = time.perf_counter()
+            self.rack_start_time = timestamp if timestamp is not None else time.perf_counter()
         return f"RACK TIME: {self.rack_time:.2f} seconds"

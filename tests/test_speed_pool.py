@@ -29,3 +29,11 @@ def test_rerack_resets_timer():
     game.run_frame(layout(12), 10)
     assert not game.is_game_on
     assert game.rack_time == 0
+
+
+def test_video_time_controls_rack_timer():
+    game = SpeedPool()
+    game.run_frame(layout(12), 10, 0)
+    game.run_frame(layout(500), 10, 1.5)
+    game.run_frame(layout(500), 9, 6.25)
+    assert game.rack_time == 4.75

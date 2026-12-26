@@ -18,9 +18,10 @@ from pool_coach.settings import (
     SHOT_COMPLETED_BAR_PAD_X,
     SHOT_COMPLETED_BAR_TOP,
     SHOT_COMPLETED_TEXT,
-    SHOT_ENDED_FLASH_FRAMES,
+    SHOT_ENDED_FLASH_SECONDS,
     WHITE_COLOR,
 )
+from pool_coach.timing import PlaybackClock
 
 logger = logging.getLogger(__name__)
 
@@ -30,15 +31,13 @@ class BilliardUI:
         self.balls = ()
         self.video_capture = video_capture
         self.starts = deque(maxlen=201)
-        self.fps = video_capture.get(cv2.CAP_PROP_FPS)
-        if not self.fps > 0:
-            self.fps = 30.0
+        self.playback = PlaybackClock(video_capture.get(cv2.CAP_PROP_FPS))
+        self.fps = self.playback.source_fps
         self.paced = os.getenv("POOL_COACH_UNPACED") != "1"
         self.key_method = os.getenv("POOL_COACH_KEY_METHOD", "waitKey")
         if self.key_method not in ("waitKey", "pollKey"):
             raise ValueError("Expected waitKey or pollKey")
         self.frame_sleep_time = 1 if self.key_method == "waitKey" else 0
-        self.deadline = None
         self.timings = dict.fromkeys(
             ("highlight", "tails", "resize", "imshow", self.key_method, "sleep"), 0.0
         )
@@ -58,15 +57,22 @@ class BilliardUI:
         self.shot_completed = False
         self._turn_ended_flash = 0
 
-    def begin_frame(
-        self, frame: np.ndarray, read_start: float, *, pace_display: bool = True
-    ) -> None:
+    def begin_frame(self, frame: np.ndarray, read_start: float) -> None:
         self.frame = frame
         self.starts.append(read_start)
-        if self.paced and pace_display:
-            if self.deadline is None:
-                self.deadline = read_start
-            self.deadline += 1 / self.fps
+
+    def wait_for_frame(self, timestamp: float, stop=None) -> bool:
+        """Wait for presentation time. Return True if playback was cancelled."""
+        if not self.paced:
+            return False
+        now = time.perf_counter()
+        delay = self.playback.delay(timestamp, now, self.fps)
+        if delay > 0:
+            if stop is not None:
+                return stop.wait(delay)
+            time.sleep(delay)
+            self.timings["sleep"] += time.perf_counter() - now
+        return False
 
     @property
     def actual_fps(self) -> float:
@@ -85,7 +91,7 @@ class BilliardUI:
     ) -> bool:
         self.balls = balls
         if completed and not self.shot_completed:
-            self._turn_ended_flash = SHOT_ENDED_FLASH_FRAMES
+            self._turn_ended_flash = time.perf_counter() + SHOT_ENDED_FLASH_SECONDS
         self.shot_completed = completed
         start = time.perf_counter()
         h, w = self.frame.shape[:2]
@@ -107,12 +113,11 @@ class BilliardUI:
         self.timings["tails"] += time.perf_counter() - highlighted
         self.draw_info_texts(game_text, average)
         self.draw_shot_completed()
-        self._turn_ended_flash = max(0, self._turn_ended_flash - 1)
         self.show_frame()
         return self.wait_and_react_keyboard_input()
 
     def draw_shot_completed(self) -> None:
-        if self._turn_ended_flash <= 0:
+        if self._turn_ended_flash <= time.perf_counter():
             return
         h, w = self.frame.shape[:2]
         cv2.rectangle(self.frame, (2, 2), (w - 3, h - 3), (0, 200, 255), 8)
@@ -132,14 +137,6 @@ class BilliardUI:
         if key in (ord("+"), ord("-")):
             self.fps = max(1, self.fps + (1 if key == ord("+") else -1))
             logger.info("Target FPS %.2f", self.fps)
-        if self.deadline is not None:
-            remaining = self.deadline - now
-            if remaining > 0:
-                time.sleep(remaining)
-                self.timings["sleep"] += time.perf_counter() - now
-            elif remaining < -1 / self.fps:
-                # Avoid catch-up bursts after model startup or a long stall.
-                self.deadline = now
         return True
 
     def _blend(self, regions, color, alpha):

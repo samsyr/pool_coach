@@ -24,10 +24,10 @@ def test_tracking_matches_by_id():
     box.xyxy = [coords]
     model.track.return_value = [Mock(boxes=[box])]
     vision = BilliardInference(model)
-    vision.detect_balls_in_frame(Mock())
+    vision.detect_balls_in_frame(Mock(), 0.0)
     assert vision.balls[0].speed == 0
-    vision.detect_balls_in_frame(Mock())
-    assert vision.balls[0].speed == pytest.approx(5 / settings.INIT_FPS)
+    vision.detect_balls_in_frame(Mock(), 0.04)
+    assert vision.balls[0].speed == pytest.approx(125.0)
     assert model.track.call_args.kwargs["tracker"] == str(settings.TRACKER_PATH)
     assert settings.TRACKER_PATH.is_file()
 
@@ -64,3 +64,20 @@ def test_pipeline_defaults(monkeypatch, source, headless, override, expected):
     app.run(source, headless, 1, override)
     assert pipeline.called is expected
     assert capture.read.called is not expected
+
+
+@pytest.mark.parametrize("fps", [30, 60, 120])
+def test_speed_uses_source_pixels_per_second(fps):
+    model = Mock()
+    box = Mock()
+    box.conf.item.return_value = 0.9
+    box.id.item.return_value = 1
+    dx = 120 / fps
+    coords = Mock()
+    coords.tolist.side_effect = [[0, 0, 10, 10], [dx, 0, dx + 10, 10]]
+    box.xyxy = [coords]
+    model.track.return_value = [Mock(boxes=[box])]
+    vision = BilliardInference(model)
+    vision.detect_balls_in_frame(Mock(), 0)
+    vision.detect_balls_in_frame(Mock(), 1 / fps)
+    assert vision.balls[0].speed == pytest.approx(120)

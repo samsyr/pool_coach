@@ -54,14 +54,16 @@ class ShotRecorder:
         if source_ms is not None:
             self._frames[-1]["source_ms"] = source_ms
         if completed and not self._completed:
+            end = now if source_ms is None else source_ms / 1000
             self._index += 1
             wall = time.time()
             path = self._game / f"shot_{self._index:04d}_{int(wall)}.json"
             payload = {
                 "shot_index": self._index,
+                "speed_unit": "px/s",
                 "interval_since_previous_shot_completed_sec": None
                 if self._last_end is None
-                else now - self._last_end,
+                else end - self._last_end,
                 "wall_time_unix": wall,
                 "frame_count": len(self._frames),
                 "frames": self._frames,
@@ -69,6 +71,6 @@ class ShotRecorder:
             with path.open("x", encoding="utf-8") as file:
                 json.dump(payload, file, separators=(",", ":"))
             logger.info("Saved %s", path)
-            self._last_end = now
+            self._last_end = end
             self._frames.clear()
         self._completed = completed

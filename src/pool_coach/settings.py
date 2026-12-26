@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[2]
 VIDEO_SOURCE: str | int = str(ROOT / "conf/sample_videos/demo.mp4")
 TRACKER_PATH = ROOT / "conf/bytetrack.yaml"
@@ -20,11 +19,10 @@ BALL_TAIL_LINE_ALPHA = 0.1
 BALL_HIGHLIGHT_RECT_ALPHA = 0.25
 BALL_HIGHLIGHTED_COLOR = (75, 25, 25)
 
-BALL_MOVEMENT_THRESHOLD = 0.015
-# Frames all balls must stay below speed threshold after motion to count "turn over"
-SHOT_SETTLE_MIN_FRAMES = 25
-# Flash duration (frames) when a turn just ended
-SHOT_ENDED_FLASH_FRAMES = 60
+# Equivalent to the original 0.9 pixels per frame at 60 Hz.
+BALL_MOVEMENT_THRESHOLD = 54.0  # source pixels per second
+SHOT_SETTLE_SECONDS = 5 / 12
+SHOT_ENDED_FLASH_SECONDS = 1.0
 SHOT_COMPLETED_BAR_TOP = 256
 SHOT_COMPLETED_BAR_HEIGHT = 64
 SHOT_COMPLETED_BAR_PAD_X = 10
@@ -35,7 +33,6 @@ SHOT_RECORDINGS_DIR = ROOT / "recordings"
 
 
 ### Define the hardcoded constants
-INIT_FPS = 60
 BOUNDING_BOX_COLORS = [
     (164, 120, 87),
     (68, 148, 228),

@@ -46,14 +46,11 @@ def test_deadline_includes_read_and_window_events(ui, monkeypatch):
     sleep = Mock()
     monkeypatch.setattr(billiard_ui.time, "sleep", sleep)
     monkeypatch.setattr(
-        billiard_ui.time, "perf_counter", Mock(side_effect=[1.01, 1.015, 1.021, 1.04, 1.045])
+        billiard_ui.time, "perf_counter", Mock(side_effect=[1.0, 1.015, 1.021, 1.045])
     )
-    monkeypatch.setattr(cv2, "waitKey", lambda ms: -1)
-    for start in (1, 1.021):
-        ui.begin_frame(None, start)
-        ui.wait_and_react_keyboard_input()
+    for timestamp in (0, 0.02, 0.04):
+        ui.wait_for_frame(timestamp)
     sleep.assert_called_once_with(pytest.approx(0.005))
-    assert ui.timings["waitKey"] == pytest.approx(0.010)
 
 
 def test_scaled_overlapping_boxes_and_history(ui, ball, monkeypatch):

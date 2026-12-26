@@ -8,6 +8,7 @@ from pool_coach.billiard.shot_detector import ShotDetector
 from pool_coach.games.speed_pool import SpeedPool
 from pool_coach.pipeline import run_pipeline
 from pool_coach.recording.shot_recorder import ShotRecorder
+from pool_coach.timing import VideoClock
 from pool_coach.vision.inference import BilliardInference
 
 logger = logging.getLogger(__name__)
@@ -52,32 +53,49 @@ def run(
         recorder = ShotRecorder(settings.SHOT_RECORDINGS_DIR)
         logger.info("Reading %s", source)
 
+        video = VideoClock(capture.get(cv2.CAP_PROP_FPS)) if isinstance(source, str) else None
+        previous_time = None
+
+        def read():
+            started = time.perf_counter()
+            ok, frame = capture.read()
+            timestamp = time.perf_counter()
+            if ok and video:
+                timestamp = video.advance(capture.get(cv2.CAP_PROP_POS_MSEC))
+            return started, ok, frame, timestamp
+
         def analyze(frame, timestamp):
-            vision.detect_balls_in_frame(frame)
-            text = game.run_frame(vision.balls, vision.ball_count_average)
-            completed = detector.update(vision.balls)
-            recorder.on_frame(vision.balls, game.is_game_on, completed, source_ms=timestamp)
+            nonlocal previous_time
+            elapsed = timestamp - previous_time if previous_time is not None else 0.0
+            previous_time = timestamp
+            vision.detect_balls_in_frame(frame, timestamp)
+            text = game.run_frame(vision.balls, vision.ball_count_average, timestamp)
+            completed = detector.update(vision.balls, elapsed)
+            recorder.on_frame(
+                vision.balls,
+                game.is_game_on,
+                completed,
+                source_ms=timestamp * 1000 if video else None,
+            )
             # Inference clears the list on its next call, but creates new ball objects.
             return text, completed, tuple(vision.balls), vision.ball_count_average
 
         if pipeline:
-            run_pipeline(capture, analyze, ui, max_frames)
+            run_pipeline(read, analyze, ui, max_frames)
             return
 
         while max_frames is None or count < max_frames:
-            read_start = time.perf_counter()
+            read_start, ok, frame, timestamp = read()
             if count == 0:
                 first_start = read_start
-            ok, frame = capture.read()
             if not ok:
                 if not count or isinstance(source, int):
                     raise RuntimeError(f"Cannot read frame from {source}")
                 break
+            result = analyze(frame, timestamp)
             if ui:
                 ui.begin_frame(frame, read_start)
-            result = analyze(
-                frame, capture.get(cv2.CAP_PROP_POS_MSEC) if isinstance(source, str) else None
-            )
+                ui.wait_for_frame(timestamp)
             count += 1
             if ui and not ui.render(*result):
                 break
@@ -100,12 +118,12 @@ def main() -> int:
         "--source", default=settings.VIDEO_SOURCE, help="Video path or camera index"
     )
     parser.add_argument("--headless", action="store_true", help="Run without an OpenCV window")
-    parser.add_argument("--max-frames", type=int, help="Stop after this many frames")
+    parser.add_argument("--max-frames", type=int, help="Stop after this many source frames")
     parser.add_argument(
         "--pipeline",
         action=argparse.BooleanOptionalAction,
         help="Overlap analysis and display (default for windowed video files). "
-        "Use --no-pipeline to display every frame.",
+        "Late frames may be skipped. Use --no-pipeline to analyze and display every frame.",
     )
     args = parser.parse_args()
     if args.max_frames is not None and args.max_frames < 1:

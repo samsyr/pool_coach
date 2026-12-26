@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from pool_coach.recording.shot_recorder import ShotRecorder
 
 
@@ -35,3 +37,12 @@ def test_video_timestamp_is_separate_from_processing_time(tmp_path, ball):
     frames = json.loads(next(tmp_path.glob("game_*/*.json")).read_text())["frames"]
     assert [frame["source_ms"] for frame in frames] == [0.0, 16.67]
     assert frames[1]["t_perf"] >= frames[0]["t_perf"]
+
+
+def test_shot_interval_uses_video_time(tmp_path, ball):
+    recorder = ShotRecorder(tmp_path)
+    for timestamp, completed in [(0, False), (50, True), (100, False), (2050, True)]:
+        recorder.on_frame([ball], True, completed, source_ms=timestamp)
+    shot = json.loads(next(tmp_path.glob("game_*/shot_0002_*.json")).read_text())
+    assert shot["interval_since_previous_shot_completed_sec"] == pytest.approx(2)
+    assert shot["speed_unit"] == "px/s"
