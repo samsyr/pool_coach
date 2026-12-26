@@ -17,8 +17,10 @@ class BilliardInference:
         self,
         yolo_model: YOLO,
         detection_threshold: float = settings.DETECTION_THRESHOLD,
+        track_options: dict | None = None,
     ) -> None:
         self.yolo_model = yolo_model
+        self.track_options = track_options or {}
         self.detections = []
         self.detection_threshold = detection_threshold
         self.last_ball_counts = deque()
@@ -36,6 +38,7 @@ class BilliardInference:
             conf=self.detection_threshold,
             iou=settings.IOU,
             verbose=settings.VERBOSE,
+            **self.track_options,
         )
         self.detections = results[0].boxes
         previous = {ball.id: ball for ball in self.balls if ball.id}

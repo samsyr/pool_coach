@@ -8,6 +8,9 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = ["numpy", "opencv-python", "ultralytics>=8.4", "lap>=0.5"]
 
+[project.optional-dependencies]
+vulkan = ["ncnn", "pnnx"]
+
 [project.scripts]
 pool-coach = "pool_coach.app:main"
 

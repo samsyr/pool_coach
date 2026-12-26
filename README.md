@@ -117,6 +117,26 @@ For the pinned Linux/CUDA environment, install `python -m pip install -r require
 before the editable install. A CPU can run the demo, though playback speed depends
 on inference time.
 
+### AMD Radeon and other GPUs without CUDA
+
+PyTorch falls back to the CPU on these machines. The optional Vulkan backend runs
+the same weights on the GPU through [ncnn](https://github.com/Tencent/ncnn).
+
+```bash
+python -m pip install -e ".[vulkan]"
+./run.sh demo.mp4 --backend vulkan
+./run.sh demo.mp4 --backend vulkan --imgsz 640  # faster, misses more balls
+```
+
+The first run converts the weights for the video's shape and stores the result under
+`model/`, which Git ignores. Set `POOL_COACH_BACKEND=vulkan` and `POOL_COACH_IMGSZ`
+to change the defaults. PyTorch remains the default backend.
+
+On an AMD A10-5750M laptop with a Radeon HD 8600M, the network took 236 ms per frame
+at 960 and 117 ms at 640, compared with 1434 ms and 698 ms on the CPU. Windowed
+playback of the 60 FPS demo showed 2.2 FPS at 960 and 4.2 FPS at 640, because decoding
+the skipped frames takes time too. Use `--headless` to analyze every frame.
+
 ## Configuration and output
 
 | File | Purpose |
