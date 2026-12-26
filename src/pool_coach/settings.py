@@ -1,7 +1,8 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VIDEO_SOURCE: str | int = str(ROOT / "conf/sample_videos/demo.mp4")
+DEMO_PATH = ROOT / "conf/sample_videos/demo.mp4"
+VIDEO_SOURCE: str | int = str(DEMO_PATH)
 TRACKER_PATH = ROOT / "conf/bytetrack.yaml"
 
 ### Define configuration parameters
@@ -11,13 +12,10 @@ MOVEMENT_THRESHOLD = 1.0
 MIN_BALL_COUNT_IN_RACK = 9
 VERBOSE = False
 BALL_DIAMETER = 50
-BALL_TAIL_BUFFER_SIZE = 150
-# Polyline blend weight (lower = fainter tails over the video)
-BALL_TAIL_LINE_ALPHA = 0.1
-# Ball bbox overlay: 0.5 = 50% transparent stroke vs video
-
-BALL_HIGHLIGHT_RECT_ALPHA = 0.25
-BALL_HIGHLIGHTED_COLOR = (75, 25, 25)
+# Trail age is measured in source seconds. Colors are BGR.
+BALL_TAIL_SECONDS = 2.8
+BALL_TAIL_ALPHA = 0.94
+BALL_TAIL_COLOR = (255, 249, 160)
 
 # Equivalent to the original 0.9 pixels per frame at 60 Hz.
 BALL_MOVEMENT_THRESHOLD = 54.0  # source pixels per second

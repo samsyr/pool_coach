@@ -73,6 +73,18 @@ is resolved under `conf/sample_videos/`. A number selects a camera.
 ./run.sh 0
 ```
 
+[Preview the trails on a real shot](doc/ball-trails.mp4) (6 seconds, silent).
+Press **H** during playback to hide the statistics, ball markers and shot alerts
+for a clean presentation. Press it again to restore them. The tapered trails
+show the last 2.8 seconds of tracked motion in both modes. The brighter end
+follows the ball. Color (BGR), opacity and lifetime are adjustable in
+`src/pool_coach/settings.py` via `BALL_TAIL_COLOR`, `BALL_TAIL_ALPHA` and
+`BALL_TAIL_SECONDS`.
+
+Drag the window edges to resize it. The picture keeps its proportions and is redrawn
+at the new size up to 1280 × 720. Larger windows scale that image. Closing the window
+stops the program.
+
 Windowed video playback overlaps decoding, analysis and display by default.
 Playback follows video timestamps, including variable frame intervals. For missing
 or repeated timestamps the clock advances by one frame at the reported FPS

@@ -8,10 +8,6 @@ import numpy as np
 
 from pool_coach.billiard.ball import BilliardBall
 from pool_coach.settings import (
-    BALL_HIGHLIGHT_RECT_ALPHA,
-    BALL_HIGHLIGHTED_COLOR,
-    BALL_TAIL_BUFFER_SIZE,
-    BALL_TAIL_LINE_ALPHA,
     LIGHT_BLUE_COLOR,
     SHOT_COMPLETED_BAR_ALPHA,
     SHOT_COMPLETED_BAR_HEIGHT,
@@ -22,8 +18,14 @@ from pool_coach.settings import (
     WHITE_COLOR,
 )
 from pool_coach.timing import PlaybackClock
+from pool_coach.ui.demo import suppress_green_paths
+from pool_coach.ui.trails import BallTrails
 
 logger = logging.getLogger(__name__)
+
+WINDOW = "Billiard Coach"
+# Render at window size up to this limit. Qt scales larger windows.
+MAX_RENDER_SIZE = (1280, 720)
 
 
 class BilliardUI:
@@ -48,16 +50,22 @@ class BilliardUI:
             if width <= 0 or height <= 0:
                 raise ValueError("Display dimensions must be positive")
             self.display_size = (width, height)
-        self.tracking_history = {}
-        self.last_seen = {}
-        self.frame_number = 0
+        self.window_open = False
+        self.max_render_size = tuple(map(max, self.display_size or (0, 0), MAX_RENDER_SIZE))
+        self.clean_demo = False
+        self.show_details = True
+        self.trails = BallTrails()
+        self.frame_time = 0.0
         self.display_buffer = None
-        self.mask = None
+        self.geometry = None
         self.sx = self.sy = 1.0
         self.shot_completed = False
         self._turn_ended_flash = 0
 
-    def begin_frame(self, frame: np.ndarray, read_start: float) -> None:
+    def begin_frame(
+        self, frame: np.ndarray, read_start: float, timestamp: float | None = None
+    ) -> None:
+        self.frame_time = read_start if timestamp is None else timestamp
         self.frame = frame
         self.starts.append(read_start)
 
@@ -98,23 +106,30 @@ class BilliardUI:
         if self.display_size and self.display_size != (w, h):
             self.display_buffer = cv2.resize(self.frame, self.display_size, dst=self.display_buffer)
             self.frame = self.display_buffer
+        elif self.clean_demo:
+            self.frame = self.frame.copy()
         height, width = self.frame.shape[:2]
         self.sx, self.sy = width / w, height / h
-        if self.mask is None or self.mask.shape != (height, width):
-            self.mask = np.zeros((height, width), dtype=np.uint8)
-            self.tracking_history.clear()
-            self.last_seen.clear()
+        if self.geometry != (w, h, width, height):
+            if self.geometry and self.geometry[:2] == (w, h):
+                self.trails.rescale(width / self.geometry[2], height / self.geometry[3])
+            else:
+                self.trails.clear()
+            self.geometry = (w, h, width, height)
         resized = time.perf_counter()
         self.timings["resize"] += resized - start
-        self.highlight_detected_balls()
-        highlighted = time.perf_counter()
-        self.timings["highlight"] += highlighted - resized
+        if self.clean_demo:
+            suppress_green_paths(self.frame)
         self.draw_ball_tails()
-        self.timings["tails"] += time.perf_counter() - highlighted
-        self.draw_info_texts(game_text, average)
-        self.draw_shot_completed()
+        trailed = time.perf_counter()
+        self.timings["tails"] += trailed - resized
+        if self.show_details:
+            self.highlight_detected_balls()
+            self.timings["highlight"] += time.perf_counter() - trailed
+            self.draw_info_texts(game_text, average)
+            self.draw_shot_completed()
         self.show_frame()
-        return self.wait_and_react_keyboard_input()
+        return self.wait_and_react_keyboard_input() and self.follow_window_size(w, h)
 
     def draw_shot_completed(self) -> None:
         if self._turn_ended_flash <= time.perf_counter():
@@ -124,8 +139,34 @@ class BilliardUI:
 
     def show_frame(self) -> None:
         shown = time.perf_counter()
-        cv2.imshow("Billiard Coach", self.frame)
+        if not self.window_open:
+            cv2.namedWindow(
+                WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO | cv2.WINDOW_GUI_NORMAL
+            )
+            cv2.resizeWindow(WINDOW, self.frame.shape[1], self.frame.shape[0])
+            self.window_open = True
+        cv2.imshow(WINDOW, self.frame)
         self.timings["imshow"] += time.perf_counter() - shown
+
+    def follow_window_size(self, source_width: int, source_height: int) -> bool:
+        """Match rendering to the window. Return False if the window was closed."""
+        if not self.window_open:
+            return True
+        try:
+            if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                return False
+            _, _, width, height = cv2.getWindowImageRect(WINDOW)
+        except cv2.error:  # Qt raises once its last window is gone.
+            return False
+        if self.display_size and width > 0 and height > 0:
+            width = min(width, self.max_render_size[0])
+            height = min(height, self.max_render_size[1])
+            scale = min(width / source_width, height / source_height)
+            self.display_size = (
+                max(160, round(source_width * scale)),
+                max(90, round(source_height * scale)),
+            )
+        return True
 
     def wait_and_react_keyboard_input(self) -> bool:
         start = time.perf_counter()
@@ -134,74 +175,65 @@ class BilliardUI:
         self.timings[self.key_method] += now - start
         if key in (ord("q"), ord("Q")):
             return False
+        if key in (ord("h"), ord("H")):
+            self.show_details = not self.show_details
         if key in (ord("+"), ord("-")):
             self.fps = max(1, self.fps + (1 if key == ord("+") else -1))
             logger.info("Target FPS %.2f", self.fps)
         return True
 
-    def _blend(self, regions, color, alpha):
-        # Clear each processed mask region so overlaps get tinted only once.
-        h, w = self.mask.shape
-        for x, y, width, height in regions:
-            x0, y0 = max(0, x), max(0, y)
-            x1, y1 = min(w, x + width), min(h, y + height)
-            if x0 >= x1 or y0 >= y1:
-                continue
-            roi = self.frame[y0:y1, x0:x1]
-            mask = self.mask[y0:y1, x0:x1]
-            tint = np.full_like(roi, color)
-            cv2.addWeighted(tint, alpha, roi, 1 - alpha, 0, dst=tint)
-            cv2.copyTo(tint, mask, roi)
-            mask.fill(0)
-
     def highlight_detected_balls(self) -> None:
-        regions = []
-        thickness = max(1, round(7 * self.sy))
         for ball in self.balls:
-            x = round((ball.xmin - 2) * self.sx)
-            y = round((ball.ymin - 2) * self.sy)
-            right = round((ball.xmax + 2) * self.sx)
-            bottom = round((ball.ymax + 2) * self.sy)
-            cv2.rectangle(self.mask, (x, y), (right, bottom), 255, thickness)
-            pad = thickness + 1
-            regions.append((x - pad, y - pad, right - x + 2 * pad, bottom - y + 2 * pad))
-        self._blend(regions, BALL_HIGHLIGHTED_COLOR, BALL_HIGHLIGHT_RECT_ALPHA)
+            x, y = round(ball.x * self.sx), round(ball.y * self.sy)
+            radius = (
+                round(max((ball.xmax - ball.xmin) * self.sx, (ball.ymax - ball.ymin) * self.sy) / 2)
+                + 3
+            )
+            x0, y0 = max(0, x - radius - 3), max(0, y - radius - 3)
+            roi = self.frame[y0 : y + radius + 4, x0 : x + radius + 4]
+            if not roi.size:
+                continue
+            center = (x - x0, y - y0)
+            overlay = roi.copy()
+            for angle in (24, 204):
+                for color, thickness in (((66, 46, 22), 2), ((255, 250, 205), 1)):
+                    cv2.ellipse(
+                        overlay,
+                        center,
+                        (radius, radius),
+                        0,
+                        angle,
+                        angle + 132,
+                        color,
+                        thickness,
+                        cv2.LINE_AA,
+                    )
+            opacity = 0.48 if ball.id in self.trails.moving else 0.16
+            cv2.addWeighted(overlay, opacity, roi, 1 - opacity, 0, dst=roi)
 
     def draw_ball_tails(self) -> None:
-        self.frame_number += 1
-        regions = []
-        thickness = max(1, round(2 * self.sy))
-        for ball in self.balls:
-            if not ball.id:
-                continue
-            self.last_seen[ball.id] = self.frame_number
-            hist = self.tracking_history.setdefault(ball.id, deque(maxlen=BALL_TAIL_BUFFER_SIZE))
-            hist.append((round(ball.x * self.sx), round(ball.y * self.sy)))
-            if len(hist) > 1:
-                points = np.asarray(hist, dtype=np.int32)
-                cv2.polylines(self.mask, [points], False, 255, thickness)
-                x, y, w, h = cv2.boundingRect(points)
-                regions.append((x - thickness, y - thickness, w + 2 * thickness, h + 2 * thickness))
-        self._blend(regions, (15, 15, 15), BALL_TAIL_LINE_ALPHA)
-        for track_id, seen in list(self.last_seen.items()):
-            if self.frame_number - seen >= BALL_TAIL_BUFFER_SIZE:
-                del self.tracking_history[track_id], self.last_seen[track_id]
+        self.trails.draw(self.frame, self.balls, self.sx, self.sy, self.frame_time)
 
     def draw_info_texts(self, game_text: str, avg_ball_count: float) -> None:
         general_info_text = f"Balls detected={avg_ball_count:0.1f}, FPS={self.actual_fps:.1f}"
         if self.paced:
             general_info_text += f" (target {self.fps:.1f})"
         font = cv2.FONT_HERSHEY_SIMPLEX
+        ui_scale = self.frame.shape[1] / 960
         for text, pos, scale, color, thickness in (
             (general_info_text, (40, 30), 0.9, LIGHT_BLUE_COLOR, 2),
             (game_text, (40, 75), 1.25, WHITE_COLOR, 4),
         ):
-            cv2.putText(self.frame, text, pos, font, scale, (0, 0, 0), thickness + 3)
-            cv2.putText(self.frame, text, pos, font, scale, color, thickness)
+            pos = (round(pos[0] * ui_scale), round(pos[1] * ui_scale))
+            scale *= ui_scale
+            thickness = max(1, round(thickness * ui_scale))
+            outline = thickness + max(2, round(3 * ui_scale))
+            cv2.putText(self.frame, text, pos, font, scale, (0, 0, 0), outline, cv2.LINE_AA)
+            cv2.putText(self.frame, text, pos, font, scale, color, thickness, cv2.LINE_AA)
         if self.shot_completed:
             h, w = self.frame.shape[:2]
-            bh = SHOT_COMPLETED_BAR_HEIGHT
-            y0 = min(SHOT_COMPLETED_BAR_TOP, max(0, h - bh))
+            bh = max(1, round(SHOT_COMPLETED_BAR_HEIGHT * ui_scale))
+            y0 = min(round(SHOT_COMPLETED_BAR_TOP * ui_scale), max(0, h - bh))
             y1 = min(h, y0 + bh)
             px = SHOT_COMPLETED_BAR_PAD_X
             roi = self.frame[y0:y1, px : w - px]
@@ -209,7 +241,7 @@ class BilliardUI:
             self.frame[y0:y1, px : w - px] = cv2.addWeighted(
                 tint, SHOT_COMPLETED_BAR_ALPHA, roi, 1.0 - SHOT_COMPLETED_BAR_ALPHA, 0
             )
-            font, scale, thick = cv2.FONT_HERSHEY_SIMPLEX, 0.95, 2
+            scale, thick = 0.95 * ui_scale, max(1, round(2 * ui_scale))
             (tw, th), bl = cv2.getTextSize(SHOT_COMPLETED_TEXT, font, scale, thick)
             tx = (w - tw) // 2
             ty = (y0 + y1 + th - bl) // 2

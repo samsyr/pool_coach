@@ -82,7 +82,7 @@ def run_pipeline(read, analyze, ui, max_frames):
                     if ui.paced and ui.wait_for_frame(timestamp, stop):
                         break
                     with ready:
-                        pending.append((started, image, result))
+                        pending.append((started, image, result, timestamp))
                         ready.notify()
                     if last:
                         break
@@ -103,11 +103,11 @@ def run_pipeline(read, analyze, ui, max_frames):
                     ready.wait_for(lambda: pending or finished)
                     if not pending:
                         break
-                    started, frame, result = pending.pop()
+                    started, frame, result, timestamp = pending.pop()
                 now = time.perf_counter()
                 if first_display is None:
                     first_display = now
-                ui.begin_frame(frame, now)
+                ui.begin_frame(frame, now, timestamp)
                 displayed += 1
                 running = ui.render(*result)
                 display_rate.tick()

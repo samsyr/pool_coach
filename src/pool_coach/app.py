@@ -2,6 +2,7 @@ import argparse
 import logging
 import os
 import time
+from pathlib import Path
 
 from pool_coach import settings
 from pool_coach.billiard.shot_detector import ShotDetector
@@ -47,6 +48,7 @@ def run(
         vision = BilliardInference(YOLO(str(settings.MODEL_PATH), task="detect"))
         ui = None if headless else BilliardUI(capture)
         if ui:
+            ui.clean_demo = isinstance(source, str) and Path(source).resolve() == settings.DEMO_PATH
             ui.paced = ui.paced and isinstance(source, str)
         game = SpeedPool()
         detector = ShotDetector()
@@ -94,7 +96,7 @@ def run(
                 break
             result = analyze(frame, timestamp)
             if ui:
-                ui.begin_frame(frame, read_start)
+                ui.begin_frame(frame, read_start, timestamp)
                 ui.wait_for_frame(timestamp)
             count += 1
             if ui and not ui.render(*result):
