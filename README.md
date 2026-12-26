@@ -7,6 +7,14 @@
 Pool Coach tracks billiard balls in overhead video, detects the break, times a
 Speed Pool game and records completed shots for analysis.
 
+## Interested in using Pool Coach?
+
+Coaching and progress tracking look especially promising. Repeating a drill
+could reveal patterns in cue ball position and show how consistency changes
+over time.
+
+[Help wanted · Explore coaching ideas and suggest a drill](doc/help-wanted.md)
+
 ## How it works
 
 YOLO11 detects balls and ByteTrack assigns track IDs. The application compares
