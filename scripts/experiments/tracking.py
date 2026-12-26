@@ -6,7 +6,7 @@ import numpy as np
 from ultralytics import YOLO
 
 from pool_coach.opencv import cv2
-from pool_coach.settings import VIDEO_SOURCE
+from pool_coach.settings import MODEL_PATH, VIDEO_SOURCE
 
 
 def window_closed(window_name: str) -> bool:
@@ -46,7 +46,7 @@ def main() -> None:
         parser.error("width and height must be positive")
 
     # Load the YOLO11 model
-    model = YOLO("model/best_weights.pt", verbose=False)
+    model = YOLO(MODEL_PATH, verbose=False)
 
     # Open the video file or real time webcam
     # VIDEO_SOURCE = 2
