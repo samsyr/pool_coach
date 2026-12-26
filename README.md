@@ -1,9 +1,11 @@
 # Virtual Billiard Coach
 
+![Overhead view of a break with ball detections and motion trails](doc/demo.gif)
+
+*Recorded prototype run at half speed. [Watch the full demo at normal speed (MP4)](conf/sample_videos/demo.mp4).*
+
 Pool Coach tracks billiard balls in overhead video, detects the break, times a
 Speed Pool game and records completed shots for analysis.
-
-[Watch the overhead demo (MP4)](conf/sample_videos/demo.mp4)
 
 ## How it works
 
@@ -83,6 +85,24 @@ writes a file such as `recordings/game_0001/shot_0001_1760000000.json` when the
 balls settle. It stores frame timestamps, track IDs, bounding boxes, centers,
 confidence and a motion score. Each game gets a separate directory. Git ignores
 local recordings.
+
+## Prototype status
+
+Pool Coach uses a publicly available ball detector based on
+[Ultralytics YOLO11s](https://docs.ultralytics.com/models/yolo11/).
+Using existing weights let us focus on tracking and game logic first. We
+haven't fine-tuned the detector for Pool Coach yet. The bundled
+`model/best_weights.pt` checkpoint lists AGPL-3.0 in its metadata.
+
+The prototype uses a children's pool table, a miniature version of a full-size
+table. Fast-moving balls can disappear from
+the tracking overlay during a hard shot. We plan to train on more examples of
+fast motion and measure how often tracks are lost or change ID.
+[Follow the tracking work in issue #1](https://github.com/samsyr/pool_coach/issues/1).
+
+There is room to improve processing speed. We plan to profile detection,
+tracking and rendering separately, then document throughput and frame latency
+before and after optimization on the same hardware and video.
 
 ## Limitations
 
