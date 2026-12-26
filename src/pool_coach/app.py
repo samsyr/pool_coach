@@ -10,6 +10,7 @@ from pool_coach.games.speed_pool import SpeedPool
 from pool_coach.pipeline import run_pipeline
 from pool_coach.recording.shot_recorder import ShotRecorder
 from pool_coach.timing import VideoClock
+from pool_coach.vision.backend import BACKENDS, load_detector
 from pool_coach.vision.inference import BilliardInference
 
 logger = logging.getLogger(__name__)
@@ -20,6 +21,8 @@ def run(
     headless: bool = False,
     max_frames: int | None = None,
     pipeline: bool | None = None,
+    backend: str = "pytorch",
+    imgsz: int | None = None,
 ) -> None:
     if pipeline is None:
         pipeline = isinstance(source, str) and not headless
@@ -45,7 +48,12 @@ def run(
     try:
         if not capture.isOpened():
             raise RuntimeError(f"Cannot open video source: {source}")
-        vision = BilliardInference(YOLO(str(settings.MODEL_PATH), task="detect"))
+        frame_size = (
+            capture.get(cv2.CAP_PROP_FRAME_WIDTH),
+            capture.get(cv2.CAP_PROP_FRAME_HEIGHT),
+        )
+        model, track_options = load_detector(YOLO, backend, imgsz, frame_size)
+        vision = BilliardInference(model, track_options=track_options)
         ui = None if headless else BilliardUI(capture)
         if ui:
             ui.clean_demo = isinstance(source, str) and Path(source).resolve() == settings.DEMO_PATH
@@ -127,7 +135,22 @@ def main() -> int:
         help="Overlap analysis and display (default for windowed video files). "
         "Late frames may be skipped. Use --no-pipeline to analyze and display every frame.",
     )
+    parser.add_argument(
+        "--backend",
+        choices=BACKENDS,
+        default=os.getenv("POOL_COACH_BACKEND") or "pytorch",
+        help="Detector runtime. vulkan uses a GPU without CUDA, such as an AMD Radeon.",
+    )
+    parser.add_argument(
+        "--imgsz",
+        type=int,
+        default=os.getenv("POOL_COACH_IMGSZ") or None,
+        help="Detector input size in pixels on the long side (default 960). "
+        "Smaller is faster but misses more balls.",
+    )
     args = parser.parse_args()
+    if args.imgsz is not None and args.imgsz < 32:
+        parser.error("--imgsz must be at least 32")
     if args.max_frames is not None and args.max_frames < 1:
         parser.error("--max-frames must be positive")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -137,6 +160,8 @@ def main() -> int:
             args.headless,
             args.max_frames,
             args.pipeline,
+            args.backend,
+            args.imgsz,
         )
     except KeyboardInterrupt:
         return 130

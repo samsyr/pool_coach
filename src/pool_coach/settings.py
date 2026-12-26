@@ -46,6 +46,8 @@ BOUNDING_BOX_COLORS = [
 
 ### Model
 MODEL_PATH = ROOT / "model/best_weights.pt"
+# The size the weights were trained at. PyTorch reads it from the checkpoint.
+VULKAN_IMGSZ = 960
 
 # Colors
 BRIGHT_COLOR = (255, 128, 255)
