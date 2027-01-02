@@ -155,6 +155,49 @@ local recordings. Video frames include the source time in milliseconds
 shot intervals use video time even in headless mode or at changed playback speed.
 Older recordings without `speed_unit` use a different motion score.
 
+## Replay a shot
+
+From the repository root with the virtual environment active, open a local
+recording, a game folder, or the latest recording by modification time.
+
+```bash
+python scripts/experiments/show_shot.py shot.json
+python scripts/experiments/show_shot.py recordings/game_0101/
+python scripts/experiments/show_shot.py
+```
+
+The viewer needs a graphical desktop and the JSON file. It runs without a
+camera, source video or detection model. It fits the view to the detections
+across the entire shot. Colors identify tracking IDs and can change when a
+track is lost. The green area shows the observed region in camera coordinates.
+The recording contains no cushion or pocket locations.
+
+Playback uses video timestamps when available and elapsed processing time
+otherwise. Opening a game folder starts at its first `shot_*.json` file.
+Opening one of those files lets you browse neighboring shots in the same folder.
+
+Click or drag on the timeline to pause at a point in the shot. Click a tracked
+ball to see its current speed, distance so far and total distance for its ID.
+Click empty cloth to clear the selection. In the full path view, white highlights
+the selected track, including its future motion.
+
+The viewer measures distances in source pixels and speed in pixels per second,
+even for older recordings. It uses consecutive centers with the same nonzero ID.
+Missing detections, repeated timestamps, gaps over 0.4 seconds and jumps over
+ten ball radii break the path. A dash indicates missing speed data. Tracking
+jitter can add small distances even when a ball appears stationary.
+
+| Key | Action |
+| --- | --- |
+| Space | Pause or resume. Replay when finished. |
+| R | Restart at the current speed |
+| - / + | Change speed from 0.1× to 4× |
+| ← / → or `,` / `.` | Pause and step back or forward one frame |
+| ↑ / ↓ or `[` / `]` | Previous or next shot in the game |
+| A | Toggle full paths for the entire shot |
+| T | Toggle fading trails and leave the full path view |
+| Q / Esc | Close the viewer |
+
 ## Prototype status
 
 Pool Coach uses a publicly available ball detector based on
